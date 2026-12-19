@@ -39,11 +39,11 @@
 package org.openflexo.gina.swing.editor.validation;
 
 import java.awt.Color;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.logging.Logger;
 
+import org.openflexo.gina.controller.FIBController;
 import org.openflexo.gina.model.FIBComponent;
 import org.openflexo.gina.model.FIBModelObject;
 import org.openflexo.gina.model.FIBValidationReport;
@@ -55,6 +55,7 @@ import org.openflexo.pamela.validation.ProblemIssue;
 import org.openflexo.pamela.validation.Validable;
 import org.openflexo.pamela.validation.ValidationIssue;
 import org.openflexo.pamela.validation.ValidationModel;
+import org.openflexo.pamela.validation.ValidationReport;
 import org.openflexo.pamela.validation.ValidationRule;
 
 public class ValidationFIBController extends ComponentSwingEditorFIBController {
@@ -123,29 +124,13 @@ public class ValidationFIBController extends ComponentSwingEditorFIBController {
 			fixIssue(fixProposal);
 		}
 		else {
-			for (ValidationIssue<?, ?> issue : new ArrayList<>(issues)) {
-				if (issue instanceof ProblemIssue) {
-					FixProposal<?, ?> proposal = null;
-					if (fixProposal != null && fixProposal.getProblemIssue() == issue) {
-						proposal = fixProposal;
-					}
-					else {
-						List<FixProposal<?, ?>> proposals = ((ProblemIssue) issue).getFixProposals();
-						if (proposals.size() > 0) {
-							proposal = proposals.get(0);
-							if (proposals.size() > 1) {
-								List<FixProposal<?, ?>> availableProposals = ((ProblemIssue) issue).getFixProposals(fixProposal.getClass());
-								if (availableProposals.size() > 0) {
-									proposal = availableProposals.get(0);
-								}
-							}
-						}
-					}
-
-					if (proposal != null) {
-						fixIssue(proposal);
-					}
-				}
+			// The data of the validation dialog is the report (read through FIBController: the generic getter of this class would cast it)
+			Object data = ((FIBController) this).getDataObject();
+			if (data instanceof ValidationReport) {
+				// Each fix revalidates its object and replaces its issues: the report fixes the issues it currently holds for the same
+				// objects and rules (PAMELA-D-11)
+				((ValidationReport) data).applyFixes(issues, fixProposal != null ? fixProposal.getClass() : null);
+				setDataObject(data, true);
 			}
 		}
 	}
